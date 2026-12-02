@@ -1,20 +1,23 @@
-import { cookies } from "next/headers";
-import { atlasRepository } from "./repository";
-import type { AtlasRequestContext } from "./types";
+import {cookies} from 'next/headers';
+import {atlasRepository} from './repository';
+import {verifySession} from './session-verification';
+import type {AtlasRequestContext} from './types';
 
-export async function getAtlasContext(): Promise<AtlasRequestContext> {
-  const jar = await cookies();
-  const organizations = await atlasRepository.organizations();
-  const organization = await atlasRepository.organization(jar.get("atlas_org")?.value ?? organizations[0]?.id) ?? organizations[0];
-  if (!organization) throw new Error("Atlas requires at least one organization.");
-  const workspaces = await atlasRepository.workspaces(organization.id);
-  const requestedWorkspace = jar.get("atlas_workspace")?.value;
-  const workspace = requestedWorkspace ? workspaces.find(w => w.id === requestedWorkspace) : workspaces[0];
-  if (!workspace || workspace.organizationId !== organization.id) throw new Error("WORKSPACE_BOUNDARY_DENIED");
-  const memberships = await atlasRepository.memberships(organization.id);
-  const membership = memberships.find((m) => m.userId === jar.get("atlas_user")?.value) ?? memberships[0];
-  if (!membership) throw new Error("Atlas requires at least one organization member.");
-  const user = await atlasRepository.user(membership.userId);
-  if (!user) throw new Error("Atlas membership user was not found.");
-  return { organization, workspace, user, role: membership.role };
+export async function getAtlasContext():Promise<AtlasRequestContext>{
+ const jar=await cookies();
+ const session=verifySession(jar.get('atlas_session')?.value??'',process.env.ATLAS_SESSION_SECRET??'');
+ if(!session)throw new Error('AUTHENTICATION_REQUIRED');
+ // Production remains blocked until durable session revocation is integrated.
+ if(process.env.NODE_ENV==='production')throw new Error('SESSION_REGISTRY_REQUIRED');
+ const organization=await atlasRepository.organization(session.organizationId);
+ if(!organization||organization.id!==session.organizationId)throw new Error('ORGANIZATION_BOUNDARY_DENIED');
+ const workspaces=await atlasRepository.workspaces(organization.id);
+ const workspace=workspaces.find(w=>w.id===session.workspaceId&&w.organizationId===organization.id);
+ if(!workspace)throw new Error('WORKSPACE_BOUNDARY_DENIED');
+ const memberships=await atlasRepository.memberships(organization.id);
+ const membership=memberships.find(m=>m.userId===session.subjectId&&m.organizationId===organization.id);
+ if(!membership||!['owner','admin','manager','member','viewer'].includes(membership.role))throw new Error('MEMBERSHIP_REQUIRED');
+ const user=await atlasRepository.user(session.subjectId);
+ if(!user||user.id!==session.subjectId)throw new Error('IDENTITY_REQUIRED');
+ return {organization,workspace,user,role:membership.role};
 }
