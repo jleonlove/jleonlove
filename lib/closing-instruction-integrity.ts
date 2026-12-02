@@ -16,7 +16,7 @@ export function validateClosingInstruction(i:ClosingInstruction,now=new Date()){
  if(!i.sourceChannelVerified)reasons.push('UNVERIFIED_SOURCE_CHANNEL');
  if(!i.authorityVerified)reasons.push('UNVERIFIED_CHANGE_AUTHORITY');
  if(!i.independentlyVerified)reasons.push('INDEPENDENT_VERIFICATION_REQUIRED');
- if(new Date(i.expiresAt).getTime()<=now.getTime())reasons.push('INSTRUCTION_EXPIRED');
+ if(!Number.isFinite(Date.parse(i.expiresAt)) || !Number.isFinite(now.getTime()) || Date.parse(i.expiresAt)<=now.getTime())reasons.push('INSTRUCTION_EXPIRED');
  if((i.rail==='XRP'||i.rail==='XLM')&&i.memoOrTag!==undefined&&!i.memoOrTag.trim())reasons.push('EMPTY_MEMO_OR_TAG');
  return {pass:reasons.length===0,reasons};
 }

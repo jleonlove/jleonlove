@@ -8,6 +8,13 @@ export const toolCatalog: ToolDefinition[] = [
   { id: "external.send", name: "External Sender", description: "Transmit information outside the organization.", risk: "CRITICAL", requiresApproval: true },
 ];
 
+// Until a trusted, action-bound approval verifier is wired in, privileged roles
+// cannot substitute for explicit approval. No caller-supplied approval flag is accepted.
+export function evaluateToolPolicy(releaseApproved: boolean, toolAllowed: boolean, requiresApproval: boolean) {
+  const eligible = releaseApproved === true && toolAllowed === true;
+  return { allowed: eligible && requiresApproval === false, awaitingApproval: eligible && requiresApproval === true };
+}
+
 function riskScore(risk: ToolDefinition["risk"]) {
   return { LOW: 0.05, MEDIUM: 0.2, HIGH: 0.58, CRITICAL: 0.9 }[risk];
 }
@@ -22,9 +29,7 @@ export async function executeTool(input: { context: AtlasRequestContext; agentRe
 
   const releaseApproved = release.status === "APPROVED";
   const toolAllowed = release.allowedTools.includes(tool.id);
-  const humanAuthorized = ['owner', 'admin'].includes(input.context.role);
-  const awaitingApproval = releaseApproved && toolAllowed && tool.requiresApproval && !humanAuthorized;
-  const allowed = releaseApproved && toolAllowed && (!tool.requiresApproval || humanAuthorized);
+  const { allowed, awaitingApproval } = evaluateToolPolicy(releaseApproved, toolAllowed, tool.requiresApproval);
   const decision: TrustDecision = {
     id: `trust_${crypto.randomUUID()}`,
     organizationId: input.context.organization.id,
@@ -42,6 +47,7 @@ export async function executeTool(input: { context: AtlasRequestContext; agentRe
       `Tool risk: ${tool.risk}`,
       `Human approval required: ${tool.requiresApproval ? "yes" : "no"}`,
       `Actor role: ${input.context.role}`,
+      `Action-specific approval: ${tool.requiresApproval ? "not available; execution withheld" : "not required"}`,
     ],
     createdAt: new Date().toISOString(),
   };
