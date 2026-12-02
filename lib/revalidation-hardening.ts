@@ -29,9 +29,10 @@ export function revalidateApprovals(deal:AtlasDeal, approvals:ApprovalSnapshot[]
   const requirement=deal.requirements.find(r=>r.id===a.requirementId);
   const evidenceChanged=a.evidenceIds.some(id=>changed.has(id));
   const evidenceInvalid=a.evidenceIds.some(id=>{const e=deal.evidence.find(x=>x.id===id);return !e||['CONTRADICTED','STALE','UNKNOWN','CLAIMED'].includes(e.status);});
-  const dealChanged=new Date(deal.updatedAt).getTime()>new Date(a.dealUpdatedAt).getTime();
+  const current=Date.parse(deal.updatedAt), approvedVersion=Date.parse(a.dealUpdatedAt);
+  const dealChanged=!Number.isFinite(current)||!Number.isFinite(approvedVersion)||current!==approvedVersion;
   const invalid=!requirement||requirement.status!=='SATISFIED'||evidenceChanged||evidenceInvalid||dealChanged;
-  return invalid?{...a,status:'STALE' as const}:a;
+  return invalid&&a.status==='ACTIVE'?{...a,status:'STALE' as const}:a;
  });
 }
 
