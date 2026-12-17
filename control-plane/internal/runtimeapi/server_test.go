@@ -42,14 +42,14 @@ func TestUnauthorized(t *testing.T) {
 	if w.Code != 401 { t.Fatal(w.Code) }
 }
 
-func TestExecute(t *testing.T) {
+func TestExecutionWithoutRuntimeFailsClosed(t *testing.T) {
 	s := New("secret")
 	r := httptest.NewRequest("POST", "/v1/execute", strings.NewReader(`{}`))
 	r.Header.Set("Authorization", "Bearer secret")
 	r.Header.Set("X-Request-ID", "r1")
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, r)
-	if w.Code != 202 || s.Requests.Load() != 1 { t.Fatal(w.Code) }
+	if w.Code != 503 || s.Requests.Load() != 1 { t.Fatal(w.Code) }
 }
 
 func TestMethod(t *testing.T) {
@@ -66,4 +66,13 @@ func TestSecurityHeaders(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
 	if w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Cache-Control") != "no-store" { t.Fatal(w.Header()) }
+}
+
+func TestBareTokenDenied(t *testing.T) {
+  s:=New("secret")
+  r:=httptest.NewRequest("POST","/v1/execute",nil)
+  r.Header.Set("Authorization","secret")
+  w:=httptest.NewRecorder()
+  s.Handler().ServeHTTP(w,r)
+  if w.Code!=401 {t.Fatal(w.Code)}
 }

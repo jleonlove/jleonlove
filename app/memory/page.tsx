@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/AppShell";
 import { MemoryWorkspace } from "@/components/memory/MemoryWorkspace";
 
+export const dynamic = "force-dynamic";
 export default function MemoryPage() {
   return (
     <AppShell>

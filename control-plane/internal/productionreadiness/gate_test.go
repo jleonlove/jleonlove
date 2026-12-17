@@ -5,3 +5,9 @@ func TestReady(t *testing.T){r:=Evaluate(good());if !r.Ready||len(r.Failures)!=0
 func TestMissingEvidenceFails(t *testing.T){x:=good();x[0].Evidence="";r:=Evaluate(x);if r.Ready{t.Fatal("missing evidence passed")}}
 func TestSecurityFailureFails(t *testing.T){x:=good();x[4].Pass=false;r:=Evaluate(x);if r.Ready{t.Fatal("security failure passed")}}
 func TestMissingRequiredGateFails(t *testing.T){x:=good()[1:];r:=Evaluate(x);if r.Ready{t.Fatal("missing required gate passed")}}
+
+func TestDuplicateGateFails(t *testing.T){
+ x:=good();x[0].Pass=false
+ x=append(x,Check{"live_integrations",true,"claimed-evidence",true})
+ if Evaluate(x).Ready{t.Fatal("duplicate evidence overrode a failure")}
+}

@@ -1,6 +1,6 @@
 package exceptionops
 
-import "strings"
+import ("strings"; "math")
 
 type Disposition string
 
@@ -34,7 +34,7 @@ type Decision struct {
 func Route(r Request) Decision {
 	if !r.PolicyAllowed { return Decision{Deny, "policy_denied"} }
 	if !r.EvidenceComplete { return Decision{Quarantine, "evidence_incomplete"} }
-	if r.RiskScore < 0 || r.RiskScore > 100 || r.Confidence < 0 || r.Confidence > 1 {
+	if r.RiskScore < 0 || r.RiskScore > 100 || math.IsNaN(r.Confidence) || math.IsInf(r.Confidence, 0) || r.Confidence < 0 || r.Confidence > 1 {
 		return Decision{Quarantine, "invalid_risk_signal"}
 	}
 	if strings.TrimSpace(r.Reason) == "" { return Decision{Quarantine, "decision_reason_required"} }

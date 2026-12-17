@@ -2,6 +2,7 @@ package runtimeapi
 
 import (
 	"encoding/json"
+ "crypto/subtle"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -46,7 +47,7 @@ func (s *Server) Handler() http.Handler {
 			write(w, http.StatusMethodNotAllowed, response{OK: false, Status: "method_not_allowed"})
 			return
 		}
-		if s.Token == "" || strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ") != s.Token {
+		if s.Token == "" || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") || subtle.ConstantTimeCompare([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")), []byte(s.Token)) != 1 {
 			write(w, http.StatusUnauthorized, response{OK: false, Status: "unauthorized"})
 			return
 		}
@@ -55,7 +56,7 @@ func (s *Server) Handler() http.Handler {
 		if id == "" {
 			id = time.Now().UTC().Format("20060102T150405.000000000Z")
 		}
-		write(w, http.StatusAccepted, response{OK: true, Status: "accepted", RequestID: id})
+		write(w, http.StatusServiceUnavailable, response{OK: false, Status: "execution_adapter_not_connected", RequestID: id})
 	})
 	return security(m)
 }

@@ -1,9 +1,10 @@
+import { sameWorkspace } from "./pilot-access";
 import { createHash } from "node:crypto";
 import { atlasRepository } from "./repository";
 import type { AgentRelease, AtlasRequestContext, Classification } from "./types";
 
 function digest(input: unknown) {
-  return `sha256:${createHash("sha256").update(JSON.stringify(input)).digest("hex").slice(0, 16)}`;
+  return `sha256:${createHash("sha256").update(JSON.stringify(input)).digest("hex")}`;
 }
 
 export async function registerCandidate(input: {
@@ -17,6 +18,7 @@ export async function registerCandidate(input: {
   evaluationScore: number;
   rollbackReleaseId?: string;
 }) {
+  if (!["owner", "admin"].includes(input.context.role)) throw new Error("Release registration requires administrator authority.");
   const release: AgentRelease = {
     id: `rel_${crypto.randomUUID()}`,
     organizationId: input.context.organization.id,
@@ -29,7 +31,7 @@ export async function registerCandidate(input: {
     allowedTools: [...new Set(input.allowedTools)].sort(),
     memoryScopes: [...new Set(input.memoryScopes)],
     policySuite: input.policySuite,
-    evaluationScore: Math.max(0, Math.min(100, input.evaluationScore)),
+    evaluationScore: 0, // Caller-submitted scores are not evaluation evidence.
     rollbackReleaseId: input.rollbackReleaseId,
     createdAt: new Date().toISOString(),
   };
@@ -39,14 +41,14 @@ export async function registerCandidate(input: {
 export async function approveRelease(id: string, context: AtlasRequestContext) {
   if (!['owner', 'admin'].includes(context.role)) throw new Error("Only owners and administrators can approve agent releases.");
   const release = await atlasRepository.agentRelease(id);
-  if (!release || release.organizationId !== context.organization.id) throw new Error("Agent release not found.");
-  if (release.evaluationScore < 90) throw new Error("Release evaluation score must be at least 90.");
-  return atlasRepository.updateAgentRelease(id, { status: "APPROVED", approvedBy: context.user.id, approvedAt: new Date().toISOString() });
+  if (!release || !sameWorkspace({organizationId:context.organization.id,workspaceId:context.workspace.id},release)) throw new Error("Agent release not found.");
+  // No trusted evaluator or artifact signature verifier is wired to this registry yet.
+  throw new Error("Independent evaluation and signed artifact verification are required before approval.");
 }
 
 export async function revokeRelease(id: string, context: AtlasRequestContext) {
   if (!['owner', 'admin'].includes(context.role)) throw new Error("Only owners and administrators can revoke agent releases.");
   const release = await atlasRepository.agentRelease(id);
-  if (!release || release.organizationId !== context.organization.id) throw new Error("Agent release not found.");
+  if (!release || !sameWorkspace({organizationId:context.organization.id,workspaceId:context.workspace.id},release)) throw new Error("Agent release not found.");
   return atlasRepository.updateAgentRelease(id, { status: "REVOKED" });
 }

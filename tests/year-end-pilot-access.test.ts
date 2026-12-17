@@ -1,0 +1,32 @@
+import {describe,it,expect} from "vitest";
+import {allowLocalPilot,allowWorkspaceSelection,canReadClassification,sameWorkspace,decideToolSimulation} from "../lib/pilot-access";
+import {validateExecutionEnvelope,type DealExecutionEnvelope} from "../lib/deal-execution-envelope";
+import {validateClosingInstruction,type ClosingInstruction} from "../lib/closing-instruction-integrity";
+describe("2027 pilot containment",()=>{
+  it("requires explicitly enabled development mode",()=>{expect(allowLocalPilot("development","1")).toBe(true);expect(allowLocalPilot("development",undefined)).toBe(false)});
+  it("cannot be enabled in production or test by an environment switch",()=>{expect(allowLocalPilot("production","1")).toBe(false);expect(allowLocalPilot("test","1")).toBe(false)});
+  const principal={organizationId:"org1",userId:"u1"}, workspace={id:"w1",organizationId:"org1"};
+  it("preserves workspace selection in the same organization",()=>expect(allowWorkspaceSelection(principal,{...principal,workspaceId:"w1"},workspace)).toBe(true));
+  it("denies forged user identity",()=>expect(allowWorkspaceSelection(principal,{...principal,userId:"admin",workspaceId:"w1"},workspace)).toBe(false));
+  it("denies organization or workspace substitution",()=>{expect(allowWorkspaceSelection(principal,{...principal,organizationId:"org2",workspaceId:"w1"},workspace)).toBe(false);expect(allowWorkspaceSelection(principal,{...principal,workspaceId:"w2"},workspace)).toBe(false)});
+  it("does not trust matching tenant alone",()=>expect(sameWorkspace({organizationId:"org1",workspaceId:"w1"},{organizationId:"org1",workspaceId:"w2"})).toBe(false));
+  it("denies restricted document disclosure for regular roles",()=>{for(const role of ["manager","member","viewer"] as const)expect(canReadClassification(role,"Restricted")).toBe(false)});
+  it("allows only privileged restricted reads",()=>{expect(canReadClassification("owner","Restricted")).toBe(true);expect(canReadClassification("admin","Restricted")).toBe(true)});
+  it("does not expose confidential data to viewers",()=>expect(canReadClassification("viewer","Confidential")).toBe(false));
+  it("separates simulation from real execution",()=>expect(decideToolSimulation(true,true,false)).toBe("SIMULATED"));
+  it("requires exact-effect approval regardless of privileged role",()=>expect(decideToolSimulation(true,true,true)).toBe("AWAITING_APPROVAL"));
+  it("blocks undeclared or unapproved tools",()=>{expect(decideToolSimulation(false,true,false)).toBe("BLOCKED");expect(decideToolSimulation(true,false,false)).toBe("BLOCKED")});
+});
+const snapshot={dealId:"d",organizationId:"o",workspaceId:"w",stateVersion:1,termsDigest:"t",documentSetDigest:"d",evidenceDigest:"e",approvalDigest:"a",authorityScope:["read"]};
+const env:DealExecutionEnvelope={...snapshot,expiresAt:"2099-01-01T00:00:00Z",idempotencyKey:"key"};
+describe("authorization validity and scope",()=>{
+  it("rejects invalid envelope expiry",()=>expect(validateExecutionEnvelope({...env,expiresAt:"never"},snapshot).pass).toBe(false));
+  it("rejects invalid clock",()=>expect(validateExecutionEnvelope(env,snapshot,new Date("invalid")).pass).toBe(false));
+  it("rejects injected additional authority",()=>expect(validateExecutionEnvelope({...env,authorityScope:["read","pay"]},snapshot).pass).toBe(false));
+  it("rejects empty replay identifier",()=>expect(validateExecutionEnvelope({...env,idempotencyKey:" "},snapshot).pass).toBe(false));
+  const instruction:ClosingInstruction={dealId:"d",workspaceId:"w",stateVersion:1,counterpartyId:"p",counterpartyLegalName:"P",mandateId:"m",rail:"WIRE",destination:"fake-demo",sourcePrincipalId:"u",sourceChannel:"demo",sourceChannelVerified:true,authorityVerified:true,independentlyVerified:true,verifiedAt:"2026-01-01T00:00:00Z",expiresAt:"2027-01-01T00:00:00Z"};
+  const now=new Date("2026-12-01T00:00:00Z");
+  it("rejects malformed instruction expiry",()=>expect(validateClosingInstruction({...instruction,expiresAt:"never"},now).pass).toBe(false));
+  it("rejects verification timestamp in the future",()=>expect(validateClosingInstruction({...instruction,verifiedAt:"2026-12-31T00:00:00Z"},now).pass).toBe(false));
+  it("accepts well-formed current instruction fields",()=>expect(validateClosingInstruction(instruction,now).pass).toBe(true));
+});
