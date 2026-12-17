@@ -4,6 +4,7 @@ import { getAtlasContext } from "@/lib/context";
 import { atlasRepository } from "@/lib/repository";
 import { toolCatalog } from "@/lib/tool-gateway";
 
+export const dynamic = "force-dynamic";
 export default async function ReleasesPage() {
   const context = await getAtlasContext();
   const [releases, executions] = await Promise.all([

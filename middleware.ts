@@ -6,6 +6,7 @@ import { allowLocalPilot } from "./lib/pilot-access";
  * separately gated; no environment variable can enable this demo in production.
  */
 export function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/api/health") return NextResponse.next();
   if (allowLocalPilot(process.env.NODE_ENV, process.env.ATLAS_LOCAL_DEMO) &&
     ["localhost", "127.0.0.1", "[::1]"].includes(request.nextUrl.hostname)) {
     return NextResponse.next();
@@ -18,5 +19,5 @@ export function middleware(request: NextRequest) {
 }
 export const config = {
   matcher: ["/dashboard/:path*", "/memory/:path*", "/trust/:path*", "/agents/:path*", "/releases/:path*",
-    "/organization/:path*", "/api/((?!health$).*)"],
+    "/organization/:path*", "/api/:path*"],
 };
