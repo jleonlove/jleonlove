@@ -10,3 +10,6 @@ func TestScopeExpansionDenied(t *testing.T){r:=req();r.Scope="repo.write";if _,e
 func TestExpiredDenied(t *testing.T){r:=req();r.Now=time.Unix(3000,0);if _,e:=Issue(pol(),grant(),r);!errors.Is(e,ErrExpired){t.Fatal(e)}}
 func TestRestrictedResidencyDenied(t *testing.T){if e:=AuthorizeData(pol(),Data{Classification:"restricted",Residency:"eu"});!errors.Is(e,ErrSensitive){t.Fatal(e)}}
 func TestRawSecretDetection(t *testing.T){if !RawSecret("Authorization: Bearer abc"){t.Fatal("missed")}}
+
+func TestMissingIdentityDenied(t *testing.T){g:=grant();r:=req();g.UserID="";r.UserID="";if _,e:=Issue(pol(),g,r);!errors.Is(e,ErrIdentity){t.Fatal(e)}}
+func TestRestrictedResidencyCaseInsensitive(t *testing.T){if e:=AuthorizeData(pol(),Data{Classification:" Restricted ",Residency:"eu"});!errors.Is(e,ErrSensitive){t.Fatal(e)}}

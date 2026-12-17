@@ -1,19 +1,22 @@
 import { cookies } from "next/headers";
 import { atlasRepository } from "./repository";
+import { allowLocalPilot } from "./pilot-access";
 import type { AtlasRequestContext } from "./types";
 
 export async function getAtlasContext(): Promise<AtlasRequestContext> {
+  // Defense in depth: bypassing the middleware must never expose production data.
+  if (!allowLocalPilot(process.env.NODE_ENV, process.env.ATLAS_LOCAL_DEMO))
+    throw new Error("ATLAS_PILOT_LOCKED");
   const jar = await cookies();
-  const organizations = await atlasRepository.organizations();
-  const organization = await atlasRepository.organization(jar.get("atlas_org")?.value ?? organizations[0]?.id) ?? organizations[0];
-  if (!organization) throw new Error("Atlas requires at least one organization.");
+  // Local synthetic demo only. Never accept identity or organization from unsigned cookies.
+  const organization = await atlasRepository.organization("org_jlst");
+  if (!organization) throw new Error("DEMO_ORGANIZATION_UNAVAILABLE");
   const workspaces = await atlasRepository.workspaces(organization.id);
-  const workspace = await atlasRepository.workspace(jar.get("atlas_workspace")?.value ?? workspaces[0]?.id) ?? workspaces[0];
-  if (!workspace) throw new Error("Atlas requires at least one workspace.");
-  const memberships = await atlasRepository.memberships(organization.id);
-  const membership = memberships.find((m) => m.userId === jar.get("atlas_user")?.value) ?? memberships[0];
-  if (!membership) throw new Error("Atlas requires at least one organization member.");
-  const user = await atlasRepository.user(membership.userId);
-  if (!user) throw new Error("Atlas membership user was not found.");
+  const selected = jar.get("atlas_workspace")?.value;
+  const workspace = selected ? workspaces.find((w) => w.id === selected) : workspaces[0];
+  if (!workspace) throw new Error("INVALID_WORKSPACE");
+  const user = await atlasRepository.user("usr_jleon");
+  const membership = (await atlasRepository.memberships(organization.id)).find(m => m.userId === user?.id);
+  if (!user || !membership) throw new Error("DEMO_MEMBERSHIP_UNAVAILABLE");
   return { organization, workspace, user, role: membership.role };
 }

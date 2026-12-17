@@ -1,3 +1,4 @@
+import { decideToolSimulation, sameWorkspace } from "./pilot-access";
 import { atlasRepository } from "./repository";
 import type { AtlasRequestContext, ToolDefinition, ToolExecution, TrustDecision } from "./types";
 
@@ -17,14 +18,13 @@ export async function executeTool(input: { context: AtlasRequestContext; agentRe
     atlasRepository.agentRelease(input.agentReleaseId),
     Promise.resolve(toolCatalog.find((item) => item.id === input.toolId)),
   ]);
-  if (!release || release.organizationId !== input.context.organization.id) throw new Error("Agent release not found.");
+  if (!release || !sameWorkspace({organizationId:input.context.organization.id, workspaceId:input.context.workspace.id},release)) throw new Error("Agent release not found.");
   if (!tool) throw new Error("Tool not found.");
 
   const releaseApproved = release.status === "APPROVED";
   const toolAllowed = release.allowedTools.includes(tool.id);
-  const humanAuthorized = ['owner', 'admin'].includes(input.context.role);
-  const awaitingApproval = releaseApproved && toolAllowed && tool.requiresApproval && !humanAuthorized;
-  const allowed = releaseApproved && toolAllowed && (!tool.requiresApproval || humanAuthorized);
+  const status = decideToolSimulation(releaseApproved, toolAllowed, tool.requiresApproval);
+  const allowed = status === 'SIMULATED';
   const decision: TrustDecision = {
     id: `trust_${crypto.randomUUID()}`,
     organizationId: input.context.organization.id,
@@ -54,7 +54,7 @@ export async function executeTool(input: { context: AtlasRequestContext; agentRe
     agentReleaseId: release.id,
     toolId: tool.id,
     purpose: input.purpose,
-    status: allowed ? "EXECUTED" : awaitingApproval ? "AWAITING_APPROVAL" : "BLOCKED",
+    status,
     trustDecisionId: decision.id,
     createdAt: new Date().toISOString(),
   };

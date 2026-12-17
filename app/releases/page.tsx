@@ -10,5 +10,5 @@ export default async function ReleasesPage() {
     atlasRepository.agentReleases(context.organization.id, context.workspace.id),
     atlasRepository.toolExecutions(context.organization.id, context.workspace.id),
   ]);
-  return <AppShell><p className="eyebrow">Agent Release Registry</p><h1>Signed releases. Governed tools.</h1><p className="muted hero-copy">Atlas treats every agent as immutable software. Only evaluated, approved releases can invoke declared tools through the Trust Fabric.</p><ReleaseConsole releases={releases} tools={toolCatalog} executions={executions}/></AppShell>;
+  return <AppShell><p className="eyebrow">Agent Release Registry</p><h1>Release candidates. Governed tool simulation.</h1><p className="muted hero-copy">Local release registry. Production approval requires independently verified evaluation and artifact signatures.</p><ReleaseConsole releases={releases} tools={toolCatalog} executions={executions}/></AppShell>;
 }

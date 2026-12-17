@@ -111,7 +111,7 @@ export interface ToolExecution {
   agentReleaseId: string;
   toolId: string;
   purpose: string;
-  status: "EXECUTED" | "BLOCKED" | "AWAITING_APPROVAL";
+  status: "EXECUTED" | "SIMULATED" | "BLOCKED" | "AWAITING_APPROVAL";
   trustDecisionId: string;
   createdAt: string;
 }

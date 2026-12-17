@@ -15,7 +15,7 @@ export function ReleaseConsole({ releases, tools, executions }: { releases: Agen
       const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const json = await response.json() as ApiEnvelope<unknown>;
       if (!response.ok || !json.success) throw new Error(json.error?.message ?? "Operation failed");
-      setMessage("Operation recorded. Refresh to view the immutable release and audit state.");
+      setMessage("Request recorded. Refresh to view the simulated decision and audit state.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Operation failed"); }
     finally { setBusy(false); }
   }
@@ -34,7 +34,7 @@ export function ReleaseConsole({ releases, tools, executions }: { releases: Agen
 
     <section className="card">
       <p className="eyebrow">Governed Tool Gateway</p><h2>Test a declared capability</h2>
-      <p className="muted">Every request checks release status, signed manifest, tool risk, and human approval requirements before execution.</p>
+      <p className="muted">Local policy simulation only. No external tools are executed. High-impact requests remain pending exact-effect approval.</p>
       <div className="tool-grid">{tools.map((tool) => <button className="tool-button" disabled={busy || !approved} key={tool.id} onClick={() => approved && call("/api/tools/execute", { agentReleaseId: approved.id, toolId: tool.id, purpose: `Pilot validation of ${tool.name}` })}><strong>{tool.name}</strong><small>{tool.risk} · {tool.requiresApproval ? "Approval required" : "Auto policy"}</small></button>)}</div>
       {message && <p className="notice">{message}</p>}
     </section>

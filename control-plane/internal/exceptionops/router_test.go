@@ -1,6 +1,6 @@
 package exceptionops
 
-import "testing"
+import ("testing"; "math")
 
 func TestLowRiskCanAutoExecute(t *testing.T) {
 	d := Route(Request{RiskScore: 10, Confidence: .98, EvidenceComplete: true, PolicyAllowed: true, Reason: "routine read"})
@@ -30,4 +30,10 @@ func TestPolicyDenialCannotBeOverriddenByConfidence(t *testing.T) {
 func TestLowConfidenceEscalates(t *testing.T) {
 	d := Route(Request{RiskScore: 10, Confidence: .70, EvidenceComplete: true, PolicyAllowed: true, Reason: "ambiguous"})
 	if d.Disposition != HumanReview { t.Fatalf("unexpected: %+v", d) }
+}
+
+func TestNonFiniteConfidenceQuarantined(t *testing.T) {
+ for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+  if d := Route(Request{Confidence:v, EvidenceComplete:true, PolicyAllowed:true, Reason:"invalid signal"}); d.Disposition != Quarantine {t.Fatal(d)}
+ }
 }

@@ -1,3 +1,4 @@
+import { canReadClassification } from "@/lib/pilot-access";
 import { fail, ok } from "@/lib/api";
 import { atlasRepository } from "@/lib/repository";
 import { getAtlasContext } from "@/lib/context";
@@ -8,7 +9,7 @@ const allowed = new Set<Classification>(["Public", "Internal", "Confidential", "
 
 export async function GET(request: Request) {
   const context = await getAtlasContext();
-  return ok({ documents: await atlasRepository.documents(context.organization.id, context.workspace.id) }, request);
+  return ok({ documents: (await atlasRepository.documents(context.organization.id, context.workspace.id)).filter(d=>canReadClassification(context.role,d.classification)) }, request);
 }
 
 export async function POST(request: Request) {
@@ -17,7 +18,9 @@ export async function POST(request: Request) {
   const file = form.get("document");
   const pasted = String(form.get("content") ?? "").trim();
   const raw = String(form.get("classification") ?? "Internal") as Classification;
-  const classification = allowed.has(raw) ? raw : "Internal";
+  if (!allowed.has(raw)) return fail("INVALID_CLASSIFICATION", "Unknown classification.", 400, request);
+  const classification = raw;
+  if (context.role === "viewer" || !canReadClassification(context.role,classification)) return fail("POLICY_DENIED","Document creation is not authorized.",403,request);
   if (!(file instanceof File) && !pasted) return fail("INVALID_INPUT", "Provide a file or text content.", 400, request);
   if (file instanceof File && file.size > 5_000_000) return fail("FILE_TOO_LARGE", "File exceeds the 5 MB demo limit.", 413, request);
 
